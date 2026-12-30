@@ -24,6 +24,7 @@ from nonebot.params import CommandArg
 from nonebot.plugin import PluginMetadata
 from nonebot.rule import is_type
 
+from .safe_filename import build_safe_download_filename
 from .utils import (
     contains_http_link,
     crawl_search_keyword,
@@ -318,20 +319,13 @@ async def download_file(url: str, file_type: str, file_name: str) -> str:
             response = await client.get(url)
             response.raise_for_status()
 
-            # 提取文件名
-            if "." in file_name:
-                base_name, ext_file_id = file_name.rsplit(".", 1)
-                simplified_file_id = base_name[:8]
-            else:
-                simplified_file_id = file_name[:8]
-                ext_file_id = filetype.guess_extension(response.content)
-
-            # 安全文件名处理
-            ext = f".{ext_file_id}"
-            name = "".join(c if c.isalnum() or c in "-_." else "_" for c in Path(simplified_file_id).stem)
-            safe_filename = f"{file_type}_{name}{ext}"
-
-            # 生成文件保存路径
+            # 安全文件名：避免把 URL/query 误当成扩展名写出跨目录路径
+            safe_filename = build_safe_download_filename(
+                file_type,
+                file_name,
+                response.content,
+                guess_extension=filetype.guess_extension,
+            )
             local_path = local_dir / safe_filename
 
             # 异步写入文件
